@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rumi · Leader Portal (prototype)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* ---- Portal design tokens (from 03_Rumi Portal src/index.css) ---- */
+  :root{
+    --primary:225 73% 20%; --primary-fg:0 0% 100%;
+    --accent:15 85% 60%; --accent-fg:0 0% 100%;
+    --page:220 10% 96%; --card:0 0% 100%;
+    --fg:220 13% 13%; --muted:220 9% 46%; --border:220 13% 91%;
+    --success:142 71% 45%; --warning:38 92% 50%; --error:0 72% 51%;
+    --soft:0 4px 24px -4px hsl(220 13% 13% / .06);
+    --medium:0 12px 48px -8px hsl(220 13% 13% / .10);
+    --radius:16px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --page:220 13% 11%; --card:220 14% 15%; --fg:0 0% 96%; --muted:220 9% 62%;
+           --border:220 12% 22%; --soft:0 4px 24px -4px hsl(0 0% 0% / .4); --medium:0 12px 48px -8px hsl(0 0% 0% / .5);}
+  }
+  :root[data-theme="dark"]{ --page:220 13% 11%; --card:220 14% 15%; --fg:0 0% 96%; --muted:220 9% 62%;
+           --border:220 12% 22%; --soft:0 4px 24px -4px hsl(0 0% 0% / .4); --medium:0 12px 48px -8px hsl(0 0% 0% / .5);}
+  :root[data-theme="light"]{ --page:220 10% 96%; --card:0 0% 100%; --fg:220 13% 13%; --muted:220 9% 46%;
+           --border:220 13% 91%; --soft:0 4px 24px -4px hsl(220 13% 13% / .06); --medium:0 12px 48px -8px hsl(220 13% 13% / .10);}
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    letter-spacing:-.011em;background:hsl(var(--page));color:hsl(var(--fg));min-height:100vh}
+  html[lang="ur"] body, html[lang="ur"] .ui{font-family:"Noto Nastaliq Urdu","Jameel Noori Nastaleeq","Urdu Typesetting",serif;letter-spacing:0}
+  html[lang="ur"] .ui{line-height:1.9}
+  [dir="rtl"] .flip{transform:scaleX(-1)}
+  a{color:inherit;text-decoration:none}
+  button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  :focus-visible{outline:2px solid hsl(var(--accent));outline-offset:2px;border-radius:6px}
+  .tnum{font-variant-numeric:tabular-nums}
+
+  /* nav */
+  header.nav{background:hsl(var(--primary));color:hsl(var(--primary-fg));height:64px;position:sticky;top:0;z-index:20;
+    box-shadow:0 1px 0 hsl(0 0% 100% / .08)}
+  .nav-inner{max-width:1180px;margin:0 auto;height:100%;display:flex;align-items:center;gap:22px;padding:0 20px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+  .brand .dot{width:26px;height:26px;border-radius:8px;background:hsl(var(--accent));display:flex;align-items:center;justify-content:center;font-size:15px}
+  .brand small{font-weight:400;opacity:.7;font-size:12px}
+  nav.tabs{display:flex;gap:4px;margin-inline-start:8px}
+  nav.tabs button{padding:8px 14px;border-radius:10px;color:hsl(0 0% 100% / .72);font-size:14.5px;font-weight:500}
+  nav.tabs button:hover{background:hsl(0 0% 100% / .10);color:#fff}
+  nav.tabs button.active{background:hsl(0 0% 100% / .20);color:#fff}
+  .nav-right{margin-inline-start:auto;display:flex;align-items:center;gap:14px}
+  .lang{display:flex;background:hsl(0 0% 100% / .12);border-radius:20px;padding:3px}
+  .lang button{padding:5px 12px;border-radius:16px;font-size:13px;color:hsl(0 0% 100% / .8)}
+  .lang button.on{background:#fff;color:hsl(var(--primary))}
+  .who{display:flex;align-items:center;gap:9px;font-size:14px}
+  .who .av{width:30px;height:30px;border-radius:50%;background:hsl(var(--accent));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff}
+  .who small{display:block;opacity:.7;font-size:11.5px;font-weight:400}
+
+  main{max-width:1180px;margin:0 auto;padding:28px 20px 72px}
+  .page-h{margin-bottom:22px}
+  .page-h h1{font-size:30px;font-weight:300;letter-spacing:-.02em;margin-bottom:4px}
+  .page-h p{color:hsl(var(--muted));font-size:15px}
+
+  .card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);box-shadow:var(--soft)}
+  .pad{padding:22px}
+  .grid{display:grid;gap:18px}
+  .k4{grid-template-columns:repeat(4,1fr)}
+  .k3{grid-template-columns:repeat(3,1fr)}
+  .k2{grid-template-columns:1.6fr 1fr}
+  @media(max-width:860px){.k4{grid-template-columns:repeat(2,1fr)}.k3,.k2{grid-template-columns:1fr}}
+  @media(max-width:560px){.k4{grid-template-columns:1fr}}
+
+  /* stat tile */
+  .stat{padding:20px}
+  .stat .top{display:flex;align-items:center;justify-content:space-between}
+  .stat .chip{width:38px;height:38px;border-radius:11px;background:hsl(var(--accent) / .12);color:hsl(var(--accent));display:flex;align-items:center;justify-content:center}
+  .stat .val{font-size:32px;font-weight:300;margin-top:14px;letter-spacing:-.02em}
+  .stat .lab{color:hsl(var(--muted));font-size:13.5px;margin-top:2px}
+  .stat .delta{font-size:12.5px;font-weight:600;margin-top:8px;display:inline-flex;align-items:center;gap:4px}
+  .up{color:hsl(var(--success))}.down{color:hsl(var(--error))}.flat{color:hsl(var(--muted))}
+  .stat.alert .chip{background:hsl(var(--warning) / .15);color:hsl(38 92% 42%)}
+  .stat.alert{cursor:pointer}
+  .stat.alert:hover{box-shadow:var(--medium)}
+
+  .sect-h{display:flex;align-items:center;justify-content:space-between;margin:30px 0 14px}
+  .sect-h h2{font-size:20px;font-weight:300}
+  .sect-h a{color:hsl(var(--accent));font-size:13.5px;font-weight:600}
+
+  /* chart */
+  .chart-wrap{direction:ltr}
+  svg.chart{display:block;width:100%;height:auto;overflow:visible}
+  .axis{fill:hsl(var(--muted));font-size:11px;font-family:-apple-system,Roboto,sans-serif}
+
+  /* focus / teacher rows */
+  .frow,.trow{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid hsl(var(--border));border-radius:14px;background:hsl(var(--card));cursor:pointer;transition:box-shadow .2s}
+  .frow:hover,.trow:hover{box-shadow:var(--medium)}
+  .tav{width:40px;height:40px;border-radius:11px;background:hsl(var(--primary) / .08);color:hsl(var(--primary));display:flex;align-items:center;justify-content:center;font-weight:700;flex:0 0 auto}
+  :root[data-theme="dark"] .tav{background:hsl(0 0% 100% / .1);color:#dfe6f5}
+  @media (prefers-color-scheme:dark){.tav{background:hsl(0 0% 100% / .1);color:#dfe6f5}}
+  .tinfo{flex:1;min-width:0}
+  .tinfo .nm{font-weight:600;font-size:15px}
+  .tinfo .sub{color:hsl(var(--muted));font-size:12.5px;margin-top:2px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .chev{color:hsl(var(--muted));font-size:20px;flex:0 0 auto}
+  .badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap}
+  .b-strong{background:hsl(var(--success) / .14);color:hsl(142 60% 34%)}
+  .b-good{background:hsl(var(--warning) / .16);color:hsl(38 90% 38%)}
+  .b-focus{background:hsl(var(--accent) / .14);color:hsl(var(--accent))}
+  .b-none{background:hsl(var(--muted) / .14);color:hsl(var(--muted))}
+  @media (prefers-color-scheme:dark){.b-strong{color:hsl(142 60% 60%)}.b-good{color:hsl(38 90% 62%)}}
+  :root[data-theme="dark"] .b-strong{color:hsl(142 60% 60%)}:root[data-theme="dark"] .b-good{color:hsl(38 90% 62%)}
+  .support{background:hsl(var(--accent) / .12);color:hsl(var(--accent));font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px}
+  .dirchip{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700}
+
+  /* insight callout */
+  .insight{background:linear-gradient(135deg,hsl(var(--accent) / .10),hsl(var(--primary) / .10));border:1px solid hsl(var(--accent) / .22);border-radius:var(--radius);padding:20px 22px;display:flex;gap:16px;align-items:flex-start}
+  .insight .ic{width:42px;height:42px;border-radius:12px;background:hsl(var(--accent) / .16);color:hsl(var(--accent));display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .insight h3{font-size:15px;margin-bottom:4px}
+  .insight p{font-size:14px;color:hsl(var(--muted));line-height:1.5}
+  .insight b{color:hsl(var(--fg))}
+
+  /* schools strip */
+  .school{padding:16px;border:1px solid hsl(var(--border));border-radius:14px;background:hsl(var(--card));cursor:pointer}
+  .school:hover{box-shadow:var(--soft)}
+  .school .nm{font-weight:600;font-size:14px}
+  .school .cov{color:hsl(var(--muted));font-size:12px;margin:6px 0 10px}
+  .bar{height:6px;border-radius:6px;background:hsl(var(--border));overflow:hidden}
+  .bar>i{display:block;height:100%;background:hsl(var(--accent))}
+
+  /* filters */
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+  .pill{padding:7px 13px;border-radius:20px;font-size:13px;border:1px solid hsl(var(--border));background:hsl(var(--card));color:hsl(var(--muted))}
+  .pill.on{background:hsl(var(--accent) / .10);border-color:hsl(var(--accent));color:hsl(var(--accent));font-weight:600}
+  .search{margin-inline-start:auto;padding:8px 13px;border-radius:20px;border:1px solid hsl(var(--border));background:hsl(var(--card));color:hsl(var(--fg));font-size:13.5px;min-width:170px}
+
+  /* teacher detail */
+  .back{color:hsl(var(--muted));font-size:14px;display:inline-flex;align-items:center;gap:6px;margin-bottom:14px}
+  .thead{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+  .thead .big{width:60px;height:60px;border-radius:16px;background:hsl(var(--primary) / .08);color:hsl(var(--primary));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px}
+  :root[data-theme="dark"] .thead .big{background:hsl(0 0% 100% / .1);color:#dfe6f5}
+  @media (prefers-color-scheme:dark){.thead .big{background:hsl(0 0% 100% / .1);color:#dfe6f5}}
+  .thead h1{font-size:26px;font-weight:300}
+  .thead .meta{color:hsl(var(--muted));font-size:13.5px;margin-top:3px}
+  .timeline{position:relative;padding-inline-start:20px}
+  .timeline::before{content:"";position:absolute;inset-inline-start:5px;top:6px;bottom:6px;width:2px;background:hsl(var(--border))}
+  .tl{position:relative;padding:0 0 20px 0}
+  .tl::before{content:"";position:absolute;inset-inline-start:-19px;top:5px;width:11px;height:11px;border-radius:50%;background:hsl(var(--accent));box-shadow:0 0 0 3px hsl(var(--card))}
+  .tl.self::before{background:hsl(var(--muted))}
+  .tl .d{font-size:12.5px;color:hsl(var(--muted))}
+  .tl .h{font-weight:600;font-size:14.5px;margin:2px 0 5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .tl .moves{font-size:13.5px;color:hsl(var(--muted));line-height:1.55}
+  .tl .moves b{color:hsl(var(--fg));font-weight:600}
+  .areas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:560px){.areas{grid-template-columns:1fr}}
+  .area{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border:1px solid hsl(var(--border));border-radius:12px;font-size:13.5px}
+  .note{font-size:12.5px;color:hsl(var(--muted));font-style:italic;margin-top:10px}
+  .demoflag{max-width:1180px;margin:0 auto;padding:8px 20px 0;font-size:11.5px;color:hsl(var(--muted))}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<header class="nav ui">
+  <div class="nav-inner">
+    <div class="brand"><span class="dot">🌱</span><span>Rumi <small data-t="leaderPortal">Leader Portal</small></span></div>
+    <nav class="tabs" id="tabs">
+      <button data-nav="home" class="active" data-t="myPatch">My Patch</button>
+      <button data-nav="teachers" data-t="teachers">Teachers</button>
+      <button data-nav="schools" data-t="schools">Schools</button>
+    </nav>
+    <div class="nav-right">
+      <div class="lang" id="lang"><button data-lang="en" class="on">EN</button><button data-lang="ur">اردو</button></div>
+      <div class="who ui"><div class="av">M</div><div><span data-t="leaderName">Muavia Qureshi</span><small data-t="leaderRole">Cluster Coordinator · Moawin</small></div></div>
+    </div>
+  </div>
+</header>
+<div class="demoflag ui" data-t="demoflag">Illustrative prototype · sample data · design matches the live teacher portal</div>
+
+<main id="app" class="ui"></main>
+
+<script>
+(function(){
+  "use strict";
+  // ---------------- i18n ----------------
+  var STR = {
+    en:{ leaderPortal:"Leader Portal", myPatch:"My Patch", teachers:"Teachers", schools:"Schools",
+      leaderName:"Muavia Qureshi", leaderRole:"Cluster Coordinator · Moawin",
+      demoflag:"Illustrative prototype · sample data · design matches the live teacher portal",
+      homeH:"Your patch, at a glance", homeSub:"13 schools · 74 teachers assigned to you across Jand, Attock & Lawa",
+      kTeachers:"Teachers", kSchools:"Schools", kObserved:"Observed this month", kDue:"Due for a visit",
+      patchTrend:"How your teachers are trending", patchTrendSub:"Average observed score across your patch · last 6 months",
+      focusH:"Where to focus next", focusSub:"Sorted by who needs support and who's overdue", viewAll:"View all",
+      growthH:"Your patch's growth area",
+      schoolsH:"Your schools", coverage:"observed", teachersH:"Your teachers",
+      fAll:"All", fObserved:"Observed", fNever:"Never visited", fDue:"Due", search:"Search teachers…",
+      needsSupport:"Needs support", lastVisited:"Last visited", notVisited:"Not yet visited", notOnRumi:"Not yet on Rumi",
+      observed:"Observed", selfCoaching:"Self-coaching", framework:"HOTS", grade:"Grade",
+      back:"Back", trendH:"Score over time", historyH:"Observation history", areasH:"Latest observation — by area",
+      focusNow:"What you're working on together", strength:"Strength", growth:"Focus area", moves:"Moves to try",
+      band_emerging:"Emerging", band_developing:"Developing", band_proficient:"Proficient",
+      dirUp:"improving", dirFlat:"steady", dirDown:"needs attention", sinceLast:"since your last visit",
+      you:"You", selfNote:"This teacher has been coaching themselves on Rumi — you haven't visited yet.",
+      notOnNote:"On your roster but not yet registered on Rumi.", nonpunitive:"Guidance to support your visit — not a grade or a ranking." },
+    ur:{ leaderPortal:"لیڈر پورٹل", myPatch:"میرا علاقہ", teachers:"اساتذہ", schools:"اسکول",
+      leaderName:"معاویہ قریشی", leaderRole:"کلسٹر کوآرڈینیٹر · معاون",
+      demoflag:"نمونہ پروٹوٹائپ · مثالی ڈیٹا · ڈیزائن اصل ٹیچر پورٹل جیسا",
+      homeH:"ایک نظر میں آپ کا علاقہ", homeSub:"جنڈ، اٹک اور لاوہ میں آپ کے سپرد ۱۳ اسکول · ۷۴ اساتذہ",
+      kTeachers:"اساتذہ", kSchools:"اسکول", kObserved:"اس ماہ مشاہدہ شدہ", kDue:"دورے کے منتظر",
+      patchTrend:"آپ کے اساتذہ کا رجحان", patchTrendSub:"آپ کے علاقے کا اوسط اسکور · پچھلے ۶ ماہ",
+      focusH:"اگلا کہاں توجہ دیں", focusSub:"مدد کی ضرورت اور تاخیر کے حساب سے ترتیب", viewAll:"سب دیکھیں",
+      growthH:"آپ کے علاقے کی بہتری کا شعبہ",
+      schoolsH:"آپ کے اسکول", coverage:"مشاہدہ", teachersH:"آپ کے اساتذہ",
+      fAll:"سب", fObserved:"مشاہدہ شدہ", fNever:"غیر دورہ شدہ", fDue:"منتظر", search:"اساتذہ تلاش کریں…",
+      needsSupport:"مدد درکار", lastVisited:"آخری دورہ", notVisited:"ابھی دورہ نہیں", notOnRumi:"ابھی رومی پر نہیں",
+      observed:"مشاہدہ شدہ", selfCoaching:"خود کوچنگ", framework:"HOTS", grade:"جماعت",
+      back:"واپس", trendH:"وقت کے ساتھ اسکور", historyH:"مشاہدے کی تاریخ", areasH:"تازہ مشاہدہ — شعبہ وار",
+      focusNow:"آپ مل کر کس پر کام کر رہے ہیں", strength:"خوبی", growth:"توجہ کا شعبہ", moves:"آزمانے کے طریقے",
+      band_emerging:"ابتدائی", band_developing:"ترقی پذیر", band_proficient:"ماہر",
+      dirUp:"بہتری", dirFlat:"مستحکم", dirDown:"توجہ درکار", sinceLast:"آپ کے پچھلے دورے سے",
+      you:"آپ", selfNote:"یہ استاد رومی پر خود کوچنگ کر رہا ہے — آپ نے ابھی دورہ نہیں کیا۔",
+      notOnNote:"آپ کی فہرست میں ہے مگر ابھی رومی پر رجسٹرڈ نہیں۔", nonpunitive:"یہ آپ کے دورے میں مدد کے لیے رہنمائی ہے — کوئی گریڈ یا درجہ بندی نہیں۔" }
+  };
+  var lang="en"; var T=function(k){return (STR[lang][k]!=null?STR[lang]:STR.en)[k]||k;};
+
+  // ---------------- mock data ----------------
+  var months=["Feb","Mar","Apr","May","Jun","Jul"];
+  var patch=[54,57,58,61,63,66];
+  function band(pct){ return pct>=75?{k:"proficient",c:"b-strong"}:pct>=50?{k:"developing",c:"b-good"}:{k:"emerging",c:"b-focus"}; }
+  function dir(tr){ if(tr.length<2)return"flat"; var d=tr[tr.length-1]-tr[tr.length-2]; return d>=3?"up":d<=-3?"down":"flat"; }
+  var teachers=[
+    {id:1,name:"Ayesha K.",school:"GPS Jand No.3",grade:2,status:"observed",last:"12 Jun",needs:true,tr:[38,42,44,48],obs:[
+      {date:"12 Jun 2026",by:"you",pct:48,str:"Warm classroom rapport — students feel safe to speak.",gr:"Open-Ended Questioning — a few students dominate.",m1:"Turn & talk for 30s, then call on someone new.",m2:"Ask a quiet student first, praise the attempt, then build."},
+      {date:"3 May 2026",by:"you",pct:44,str:"Clear lesson structure.",gr:"Getting every student involved.",m1:"Cold-call with a smile after think-time.",m2:"Use mini-whiteboards for all-hands answers."},
+      {date:"9 Apr 2026",by:"self",pct:42,str:"Good pacing.",gr:"Checking for understanding.",m1:"Add one exit-ticket question.",m2:""}
+    ],areas:[["Higher-Order Thinking",42],["Questioning",38],["Student Engagement",55],["Assessment",44],["Classroom Culture",68]]},
+    {id:2,name:"Bushra M.",school:"GGPS Dhok Dosa",grade:4,status:"never_visited",last:null,needs:true,tr:[41,45],obs:[
+      {date:"20 Jun 2026",by:"self",pct:45,str:"Strong subject knowledge.",gr:"Involving passive students.",m1:"Pair-share before whole-class.",m2:""}
+    ],areas:[["Higher-Order Thinking",44],["Questioning",41],["Student Engagement",47],["Assessment",46],["Classroom Culture",52]]},
+    {id:3,name:"Hina R.",school:"GPS Ghandian",grade:1,status:"observed",last:"2 Jul",needs:false,tr:[58,62,66,71],obs:[
+      {date:"2 Jul 2026",by:"you",pct:71,str:"Excellent questioning — draws out reasoning.",gr:"Stretching the fastest finishers.",m1:"Add a 'why do you think?' follow-up.",m2:"Offer an extension task for early finishers."},
+      {date:"1 Jun 2026",by:"you",pct:66,str:"Great use of examples.",gr:"Wait time.",m1:"Count to three before taking answers.",m2:""}
+    ],areas:[["Higher-Order Thinking",70],["Questioning",76],["Student Engagement",72],["Assessment",64],["Classroom Culture",74]]},
+    {id:4,name:"Sana J.",school:"GPS Jand No.3",grade:3,status:"observed",last:"8 Jul",needs:false,tr:[60,63,64,68],obs:[
+      {date:"8 Jul 2026",by:"you",pct:68,str:"Confident delivery, good board work.",gr:"Deeper questions.",m1:"Swap one recall question for a 'how' question.",m2:""}
+    ],areas:[["Higher-Order Thinking",64],["Questioning",66],["Student Engagement",70],["Assessment",67],["Classroom Culture",72]]},
+    {id:5,name:"Kiran S.",school:"GGPS DK Loharan",grade:5,status:"observed",last:"15 Jul",needs:false,tr:[70,72,75],obs:[
+      {date:"15 Jul 2026",by:"you",pct:75,str:"Students explain their thinking unprompted.",gr:"Peer assessment.",m1:"Have pairs check each other's work against a checklist.",m2:""}
+    ],areas:[["Higher-Order Thinking",76],["Questioning",74],["Student Engagement",73],["Assessment",72],["Classroom Culture",80]]},
+    {id:6,name:"Bilal A.",school:"GGPS Dingi Nari",grade:4,status:"not_on_rumi",last:null,needs:false,tr:[],obs:[],areas:[]},
+    {id:7,name:"Nadia I.",school:"GPS Mankoor",grade:2,status:"never_visited",last:null,needs:true,tr:[36],obs:[
+      {date:"18 Jul 2026",by:"self",pct:36,str:"Kind with students.",gr:"Lesson structure.",m1:"Open with the day's goal on the board.",m2:""}
+    ],areas:[["Higher-Order Thinking",34],["Questioning",33],["Student Engagement",40],["Assessment",35],["Classroom Culture",44]]},
+    {id:8,name:"Usman T.",school:"GGPS Langar",grade:3,status:"not_on_rumi",last:null,needs:false,tr:[],obs:[],areas:[]}
+  ];
+  var schools=[
+    {name:"GPS Jand No.3",cov:80,tr:[52,55,58,62]},
+    {name:"GPS Ghandian",cov:67,tr:[58,60,64,69]},
+    {name:"GGPS DK Loharan",cov:71,tr:[64,68,70,73]},
+    {name:"GGPS Dhok Dosa",cov:40,tr:[41,43,44,45]}
+  ];
+
+  // ---------------- svg charts (LTR always) ----------------
+  function lineChart(vals,opts){
+    opts=opts||{}; var w=opts.w||560,h=opts.h||220,pt=28,pb=26,pl=34,pr=10;
+    if(!vals.length) return '<div style="color:hsl(var(--muted));font-size:13px;padding:20px 0">No observations yet.</div>';
+    var min=0,max=100, iw=w-pl-pr, ih=h-pt-pb;
+    var xs=function(i){return pl+(vals.length===1?iw/2:iw*i/(vals.length-1));};
+    var ys=function(v){return pt+ih*(1-(v-min)/(max-min));};
+    var grid=""; [0,25,50,75,100].forEach(function(g){var y=ys(g);grid+='<line x1="'+pl+'" y1="'+y+'" x2="'+(w-pr)+'" y2="'+y+'" stroke="hsl(var(--border))" stroke-dasharray="4" stroke-width="1"/><text class="axis" x="'+(pl-8)+'" y="'+(y+3)+'" text-anchor="end">'+g+'</text>';});
+    var d="",area="";
+    vals.forEach(function(v,i){var x=xs(i),y=ys(v);d+=(i?" L":"M")+x+" "+y;});
+    area="M"+xs(0)+" "+ys(0)+" "+vals.map(function(v,i){return "L"+xs(i)+" "+ys(v);}).join(" ")+" L"+xs(vals.length-1)+" "+ys(0)+" Z";
+    var lab=""; (opts.labels||[]).forEach(function(t,i){lab+='<text class="axis" x="'+xs(i)+'" y="'+(h-8)+'" text-anchor="middle">'+t+'</text>';});
+    var last=vals.length-1;
+    var dots='<circle cx="'+xs(last)+'" cy="'+ys(vals[last])+'" r="5" fill="hsl(var(--accent))" stroke="hsl(var(--card))" stroke-width="2"/>';
+    return '<div class="chart-wrap"><svg class="chart" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="xMidYMid meet" role="img">'
+      +'<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(var(--accent))" stop-opacity=".18"/><stop offset="1" stop-color="hsl(var(--accent))" stop-opacity="0"/></linearGradient></defs>'
+      +grid+'<path d="'+area+'" fill="url(#g)"/><path d="'+d+'" fill="none" stroke="hsl(var(--accent))" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+dots+lab+'</svg></div>';
+  }
+  function spark(vals){
+    if(!vals.length) return '<svg width="72" height="26"></svg>';
+    var w=72,h=26,min=Math.min.apply(0,vals)-4,max=Math.max.apply(0,vals)+4;
+    var xs=function(i){return vals.length===1?w/2:w*i/(vals.length-1);};
+    var ys=function(v){return 3+(h-6)*(1-(v-min)/((max-min)||1));};
+    var d=vals.map(function(v,i){return (i?"L":"M")+xs(i).toFixed(1)+" "+ys(v).toFixed(1);}).join(" ");
+    var col=dir(vals)==="up"?"var(--success)":dir(vals)==="down"?"var(--error)":"var(--muted)";
+    return '<span class="chart-wrap" style="display:inline-block"><svg width="'+w+'" height="'+h+'"><path d="'+d+'" fill="none" stroke="hsl('+col+')" stroke-width="2" stroke-linecap="round"/><circle cx="'+xs(vals.length-1).toFixed(1)+'" cy="'+ys(vals[vals.length-1]).toFixed(1)+'" r="2.5" fill="hsl('+col+')"/></svg></span>';
+  }
+  function dirChip(tr){var d=dir(tr);var c=d==="up"?"up":d==="down"?"down":"flat";var a=d==="up"?"↗":d==="down"?"↘":"→";return '<span class="dirchip '+c+'">'+a+' '+T("dir"+(d==="up"?"Up":d==="down"?"Down":"Flat"))+'</span>';}
+  function esc(s){return String(s).replace(/[&<>]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;"}[c];});}
+
+  // ---------------- screens ----------------
+  var app=document.getElementById("app"), view={name:"home"};
+  function statusBadge(t){
+    if(t.status==="not_on_rumi") return '<span class="badge b-none">'+T("notOnRumi")+'</span>';
+    var b=band(t.tr[t.tr.length-1]); var bl='<span class="badge '+b.c+'">'+T("band_"+b.k)+' · '+T("framework")+'</span>';
+    return bl;
+  }
+  function subLine(t){
+    var bits=['<span>'+esc(t.school)+'</span>'];
+    if(t.status==="observed") bits.push('<span>'+T("lastVisited")+' '+t.last+'</span>');
+    else if(t.status==="never_visited") bits.push('<span>'+(t.tr.length?T("selfCoaching"):T("notVisited"))+'</span>');
+    else bits.push('<span>'+T("notOnRumi")+'</span>');
+    if(t.needs) bits.push('<span class="support">'+T("needsSupport")+'</span>');
+    return bits.join("");
+  }
+
+  function home(){
+    var observedThisMonth=18, due=22;
+    var focus=teachers.filter(function(t){return t.needs||t.status==="never_visited";}).slice(0,4);
+    var html='<div class="page-h"><h1 data-t="homeH">'+T("homeH")+'</h1><p>'+T("homeSub")+'</p></div>';
+    html+='<div class="grid k4">'
+      +tile("👥",74,T("kTeachers"),null)
+      +tile("🏫",13,T("kSchools"),null)
+      +tile("✅",observedThisMonth,T("kObserved"),{d:"+5",dir:"up"})
+      +tile("📅",due,T("kDue"),{alert:true});
+    html+='</div>';
+    html+='<div class="grid k2" style="margin-top:18px">';
+    html+='<div class="card pad"><div style="margin-bottom:8px"><div style="font-size:16px;font-weight:600">'+T("patchTrend")+'</div><div style="font-size:12.5px;color:hsl(var(--muted));margin-top:2px">'+T("patchTrendSub")+'</div></div>'+lineChart(patch,{labels:months,h:230})+'</div>';
+    html+='<div class="insight"><div class="ic">💡</div><div><h3>'+T("growthH")+'</h3><p>'+(lang==="ur"
+        ?'آپ کے <b>۴۱ مشاہدہ شدہ اساتذہ</b> میں سب سے عام بہتری کا شعبہ <b>سوالات کرنا (Open-Ended Questioning)</b> ہے۔ اگلے دوروں میں اسی پر توجہ دینا سب سے زیادہ فائدہ دے گا۔'
+        :'Across your <b>41 observed teachers</b>, the most common growth area is <b>Open-Ended Questioning</b>. Focusing your next visits here will move the most classrooms.')+'</p></div></div>';
+    html+='</div>';
+    html+='<div class="sect-h"><h2>'+T("focusH")+'</h2><a data-nav="teachers" role="button">'+T("viewAll")+' →</a></div>';
+    html+='<div style="font-size:12.5px;color:hsl(var(--muted));margin:-8px 0 12px">'+T("focusSub")+'</div>';
+    html+='<div class="grid" style="gap:10px">'+focus.map(row).join("")+'</div>';
+    html+='<div class="sect-h"><h2>'+T("schoolsH")+'</h2></div>';
+    html+='<div class="grid k4">'+schools.map(function(s){return '<div class="school"><div class="nm">'+esc(s.name)+'</div><div class="cov"><b>'+s.cov+'%</b> '+T("coverage")+' · '+spark(s.tr)+'</div><div class="bar"><i style="width:'+s.cov+'%"></i></div></div>';}).join("")+'</div>';
+    return html;
+  }
+  function tile(icon,val,lab,extra){
+    var cls="card stat"+(extra&&extra.alert?" alert":"");
+    var d=""; if(extra&&extra.d) d='<div class="delta '+extra.dir+'">'+(extra.dir==="up"?"↗":"↘")+' '+extra.d+' vs last month</div>';
+    var attr=extra&&extra.alert?' data-nav="teachers" data-filter="due" role="button"':"";
+    return '<div class="'+cls+'"'+attr+'><div class="top"><div class="chip">'+icon+'</div></div><div class="val tnum">'+val+'</div><div class="lab">'+lab+'</div>'+d+'</div>';
+  }
+  function row(t){
+    return '<div class="frow" data-teacher="'+t.id+'" role="button" tabindex="0"><div class="tav">'+esc(t.name[0])+'</div>'
+      +'<div class="tinfo"><div class="nm">'+esc(t.name)+'</div><div class="sub">'+subLine(t)+'</div></div>'
+      +(t.tr.length?spark(t.tr):'')+' '+statusBadge(t)+'<span class="chev flip">›</span></div>';
+  }
+
+  var tFilter="all",tSearch="";
+  function teachersView(){
+    var html='<div class="page-h"><h1>'+T("teachersH")+'</h1><p>'+T("homeSub")+'</p></div>';
+    html+='<div class="filters">'
+      +['all','observed','never','due'].map(function(f){var m={all:"fAll",observed:"fObserved",never:"fNever",due:"fDue"};return '<button class="pill'+(tFilter===f?" on":"")+'" data-filter="'+f+'">'+T(m[f])+'</button>';}).join("")
+      +'<input class="search" id="tsearch" placeholder="'+T("search")+'" value="'+esc(tSearch)+'"></div>';
+    var list=teachers.filter(function(t){
+      if(tFilter==="observed"&&t.status!=="observed")return false;
+      if(tFilter==="never"&&t.status==="observed")return false;
+      if(tFilter==="due"&&!(t.needs||t.status==="never_visited"))return false;
+      if(tSearch&&t.name.toLowerCase().indexOf(tSearch.toLowerCase())<0&&t.school.toLowerCase().indexOf(tSearch.toLowerCase())<0)return false;
+      return true;
+    });
+    html+='<div class="grid" style="gap:10px">'+(list.length?list.map(row).join(""):'<div style="color:hsl(var(--muted));padding:20px">No teachers match.</div>')+'</div>';
+    return html;
+  }
+
+  function schoolsView(){
+    var html='<div class="page-h"><h1>'+T("schools")+'</h1><p>'+T("homeSub")+'</p></div>';
+    html+='<div class="grid k3">'+schools.map(function(s){
+      var ts=teachers.filter(function(t){return t.school===s.name;});
+      return '<div class="card pad"><div style="font-weight:600;font-size:16px">'+esc(s.name)+'</div>'
+        +'<div style="color:hsl(var(--muted));font-size:12.5px;margin:6px 0 12px"><b>'+s.cov+'%</b> '+T("coverage")+' · '+ts.length+' '+T("teachers")+'</div>'
+        +lineChart(s.tr,{h:150,labels:["","","",""]})+'</div>';
+    }).join("")+'</div>';
+    return html;
+  }
+
+  function teacherDetail(id){
+    var t=teachers.filter(function(x){return x.id===id;})[0]; if(!t) return home();
+    var html='<a class="back" data-nav="teachers" role="button"><span class="flip">‹</span> '+T("back")+'</a>';
+    var latest=t.tr.length?t.tr[t.tr.length-1]:null;
+    html+='<div class="thead"><div class="big">'+esc(t.name[0])+'</div><div style="flex:1;min-width:200px"><h1>'+esc(t.name)+'</h1><div class="meta">'+esc(t.school)+' · '+T("grade")+' '+t.grade+'</div>'
+      +'<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
+      +(latest!=null?statusBadge(t)+' '+dirChip(t.tr)+' <span style="font-size:12.5px;color:hsl(var(--muted))">'+T("sinceLast")+'</span>':'<span class="badge '+(t.status==="not_on_rumi"?"b-none":"b-focus")+'">'+(t.status==="not_on_rumi"?T("notOnRumi"):T("notVisited"))+'</span>')+'</div></div></div>';
+
+    if(t.status==="not_on_rumi"){ html+='<div class="card pad" style="margin-top:20px;color:hsl(var(--muted))">'+T("notOnNote")+'</div>'; return html; }
+    if(t.status==="never_visited"){ html+='<div class="insight" style="margin-top:18px"><div class="ic">🌱</div><div><p>'+T("selfNote")+'</p></div></div>'; }
+
+    html+='<div class="grid k2" style="margin-top:18px"><div class="card pad"><div style="font-weight:600;margin-bottom:8px">'+T("trendH")+'</div>'+lineChart(t.tr,{h:220,labels:t.tr.map(function(_,i){return "#"+(i+1);})})+'</div>';
+    // focus card
+    var lastObs=t.obs[0];
+    html+='<div class="card pad"><div style="font-weight:600;margin-bottom:10px">'+T("focusNow")+'</div>'
+      +'<div style="font-size:13px;color:hsl(var(--muted))">'+T("growth")+'</div><div style="font-size:14.5px;margin:2px 0 12px">'+esc(lastObs.gr)+'</div>'
+      +'<div style="font-size:13px;color:hsl(var(--muted))">'+T("moves")+'</div><div style="font-size:14px;line-height:1.6;margin-top:4px">• '+esc(lastObs.m1)+(lastObs.m2?'<br>• '+esc(lastObs.m2):'')+'</div>'
+      +'<div class="note">'+T("nonpunitive")+'</div></div></div>';
+
+    // area breakdown
+    if(t.areas.length){
+      html+='<div class="sect-h"><h2>'+T("areasH")+'</h2></div><div class="areas">'+t.areas.map(function(a){var b=band(a[1]);return '<div class="area"><span>'+esc(a[0])+'</span><span class="badge '+b.c+'">'+T("band_"+b.k)+'</span></div>';}).join("")+'</div>';
+    }
+    // history
+    html+='<div class="sect-h"><h2>'+T("historyH")+'</h2></div><div class="card pad"><div class="timeline">'+t.obs.map(function(o){
+      var b=band(o.pct);var who=o.by==="you"?T("you"):T("selfCoaching");
+      return '<div class="tl'+(o.by==="self"?" self":"")+'"><div class="d">'+o.date+' · '+who+'</div><div class="h"><span class="badge '+b.c+'">'+T("band_"+b.k)+'</span></div>'
+        +'<div class="moves"><b>'+T("strength")+':</b> '+esc(o.str)+'<br><b>'+T("growth")+':</b> '+esc(o.gr)+'</div></div>';
+    }).join("")+'</div></div>';
+    return html;
+  }
+
+  // ---------------- render + events ----------------
+  function render(){
+    var h;
+    if(view.name==="home")h=home();
+    else if(view.name==="teachers")h=teachersView();
+    else if(view.name==="schools")h=schoolsView();
+    else if(view.name==="teacher")h=teacherDetail(view.id);
+    app.innerHTML=h;
+    document.querySelectorAll("#tabs button").forEach(function(b){b.classList.toggle("active",b.dataset.nav===view.name||(view.name==="teacher"&&b.dataset.nav==="teachers"));});
+    var s=document.getElementById("tsearch"); if(s){s.addEventListener("input",function(){tSearch=this.value;var pos=this.selectionStart;render();var s2=document.getElementById("tsearch");if(s2){s2.focus();s2.setSelectionRange(pos,pos);}});}
+  }
+  function applyStrings(){
+    document.querySelectorAll("[data-t]").forEach(function(el){el.textContent=T(el.dataset.t);});
+    document.documentElement.lang=lang; document.documentElement.dir=(lang==="ur")?"rtl":"ltr";
+  }
+  document.addEventListener("click",function(e){
+    var nav=e.target.closest("[data-nav]");
+    if(nav){ var f=nav.dataset.filter; if(f){tFilter=f;} view={name:nav.dataset.nav}; render(); window.scrollTo(0,0); return; }
+    var tc=e.target.closest("[data-teacher]");
+    if(tc){ view={name:"teacher",id:+tc.dataset.teacher}; render(); window.scrollTo(0,0); return; }
+    var fp=e.target.closest(".pill[data-filter]");
+    if(fp){ tFilter=fp.dataset.filter; render(); return; }
+    var lg=e.target.closest("[data-lang]");
+    if(lg){ lang=lg.dataset.lang; document.querySelectorAll("#lang button").forEach(function(b){b.classList.toggle("on",b.dataset.lang===lang);}); applyStrings(); render(); return; }
+  });
+  document.addEventListener("keydown",function(e){ if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.teacher){e.preventDefault();view={name:"teacher",id:+e.target.dataset.teacher};render();} });
+  applyStrings(); render();
+})();
+</script>
+</body>
+</html>
